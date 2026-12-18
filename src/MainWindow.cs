@@ -17,14 +17,14 @@ using System.Windows.Threading;
 [assembly: AssemblyCompany("dubak.tech")]
 [assembly: AssemblyDescription("Narzędzia do porządkowania plików przed migracją do SharePoint i archiwizacją")]
 [assembly: AssemblyCopyright("dubak.tech")]
-[assembly: AssemblyVersion("3.1.0.0")]
-[assembly: AssemblyFileVersion("3.1.0.0")]
+[assembly: AssemblyVersion("3.1.1.0")]
+[assembly: AssemblyFileVersion("3.1.1.0")]
 
 namespace DubakTech
 {
     public static class App
     {
-        public const string Version = "3.1";
+        public const string Version = "3.1.1";
 
         [STAThread]
         public static int Main(string[] args)

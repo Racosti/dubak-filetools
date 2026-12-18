@@ -1,5 +1,12 @@
 # Zmiany
 
+## 3.1.1 — 2026-12-18
+- **Wiersz poleceń**: opcja bez wartości (np. samo `--prefix`) kończy się błędem i kodem 2 zamiast cichego użycia wartości „true”; `/?` pokazuje pomoc; polskie znaki poprawne także w zwykłym oknie cmd.
+- **13 Spakuj do ZIP**: przy pakowaniu katalogu głównego dysku nazwa archiwum nie zawiera dwukropka.
+- **11 Manifest integralności**: czytelny komunikat dla pliku CSV bez kolumny Rozmiar.
+- **08 Duplikaty**: dziennik kwarantanny trafia do pola cofania od razu, więc przerwane przeniesienie też da się cofnąć.
+- CI: nowe wersje akcji GitHub (koniec Node 20).
+
 ## 3.1 — 2026-12-18
 - **08 Duplikaty**: wykrywanie po rozmiarze i SHA256, kwarantanna zamiast usuwania, dziennik i cofanie.
 - **09 Porównanie folderów**: identyczne / różne / tylko A / tylko B, tryb szybki lub SHA256.
