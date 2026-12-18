@@ -15,20 +15,21 @@ using System.Windows.Threading;
 [assembly: AssemblyTitle("Dubak Tech File Tools")]
 [assembly: AssemblyProduct("Dubak Tech File Tools")]
 [assembly: AssemblyCompany("dubak.tech")]
-[assembly: AssemblyDescription("Narzędzia do porządkowania plików przed migracją do SharePoint")]
+[assembly: AssemblyDescription("Narzędzia do porządkowania plików przed migracją do SharePoint i archiwizacją")]
 [assembly: AssemblyCopyright("dubak.tech")]
-[assembly: AssemblyVersion("3.0.0.0")]
-[assembly: AssemblyFileVersion("3.0.0.0")]
+[assembly: AssemblyVersion("3.1.0.0")]
+[assembly: AssemblyFileVersion("3.1.0.0")]
 
 namespace DubakTech
 {
     public static class App
     {
-        public const string Version = "3.0";
+        public const string Version = "3.1";
 
         [STAThread]
         public static int Main(string[] args)
         {
+            if (Cli.Wants(args)) return Cli.Run(args, true);
             Application app = new Application();
             app.ShutdownMode = ShutdownMode.OnMainWindowClose;
             app.DispatcherUnhandledException += (s, e) =>
@@ -164,6 +165,12 @@ namespace DubakTech
             NavItem("bulk", "05", "Masowa zmiana nazw");
             NavItem("short", "06", "Skrócona kopia");
             NavItem("pdf", "07", "Tekst z PDF");
+            NavItem("dup", "08", "Duplikaty");
+            NavItem("compare", "09", "Porównanie folderów");
+            NavItem("spready", "10", "Gotowość SharePoint");
+            NavItem("manifest", "11", "Manifest integralności");
+            NavItem("usage", "12", "Analiza zajętości");
+            NavItem("pack", "13", "Spakuj do ZIP");
             NavSection("System");
             NavItem("reports", "—", "Raporty");
             NavItem("diag", "—", "Diagnostyka");

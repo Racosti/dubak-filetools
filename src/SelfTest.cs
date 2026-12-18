@@ -312,6 +312,14 @@ namespace DubakTech
                 Assert(Fs.Exists(back) && Fs.Digest(back) == Fs.Digest(deep + "\\Załącznik.txt"), "Rozpakowany plik niezgodny");
                 Assert(Fs.Exists(outDir + "\\pak\\pusty"), "Pusty folder");
             });
+            check("Wiersz poleceń: kody wyjścia", () =>
+            {
+                string src = root + "\\cli"; Fs.Mkdir(src); Touch(src + "\\a.txt", "a"); Touch(src + "\\b.txt", "a");
+                Assert(Cli.Run(new[] { "--tool", "usage", "--root", src }, false) == 0, "usage");
+                Assert(Cli.Run(new[] { "--tool", "duplicates", "--root", src }, false) == 1, "duplicates: oczekiwano 1");
+                Assert(Cli.Run(new[] { "--tool", "nieznane" }, false) == 2, "nieznane narzędzie");
+                Assert(Cli.Run(new[] { "--tool", "usage", "--root", src + "\\brak" }, false) == 2, "brak folderu");
+            });
             check("Masowa zmiana nazw: wzorce", () =>
             {
                 string src = root + "\\pat"; Fs.Mkdir(src + "\\A"); Fs.Mkdir(src + "\\B");

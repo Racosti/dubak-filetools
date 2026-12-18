@@ -15,6 +15,9 @@ namespace DubakTech
     {
         string lastFolder;
         const string DefaultPrefix = "sites/NazwaWitryny/Shared Documents";
+        TextBox renamePlanBox;
+        /// <summary>Wstawia plan do kroku 2 narzędzia 02 (np. plan poprawek z narzędzia 10).</summary>
+        string RenamePlanPath { set { if (renamePlanBox != null) renamePlanBox.Text = value; } }
 
         void RegisterPages()
         {
@@ -28,6 +31,7 @@ namespace DubakTech
             builders["pdf"] = PdfPage;
             builders["reports"] = ReportsPage;
             builders["diag"] = DiagPage;
+            RegisterPages31();
         }
 
         // ---------- wspólne ----------
@@ -126,7 +130,7 @@ namespace DubakTech
         FrameworkElement HomePage()
         {
             StackPanel p = Page("dubak.tech / file tools", "Porządek w plikach, zanim trafią do SharePoint.",
-                "Siedem narzędzi do kontroli ścieżek, skracania nazw, rozpakowywania archiwów i mapowania dokumentów. Wszystko działa lokalnie, bez instalacji i bez uprawnień administratora.");
+                "Trzynaście narzędzi do kontroli ścieżek i nazw, duplikatów, porównań, archiwów i raportów. Wszystko działa lokalnie, bez instalacji i bez uprawnień administratora.");
             UniformGrid tiles = new UniformGrid(); tiles.Columns = 3;
             tiles.SizeChanged += (s, e) => { tiles.Columns = e.NewSize.Width >= 860 ? 3 : 2; };
             tiles.Children.Add(Tile("01", "SHAREPOINT", "Kontrola ścieżek", "Raport długości ścieżek przed migracją. Ostrzeżenie od 380, limit 400 znaków.", "paths"));
@@ -136,6 +140,12 @@ namespace DubakTech
             tiles.Children.Add(Tile("05", "NAZWY", "Masowa zmiana nazw", "Znajdź i zamień w nazwach plików, z podglądem i kontrolą kolizji.", "bulk"));
             tiles.Children.Add(Tile("06", "KOPIA", "Skrócona kopia", "Kopia z nazwami do 100 i ścieżkami do 235 znaków. Oryginały bez zmian.", "short"));
             tiles.Children.Add(Tile("07", "PDF", "Tekst z PDF", "Wyciąga tekst z PDF-ów do pliku JS. Opcjonalne, wymaga Pythona.", "pdf"));
+            tiles.Children.Add(Tile("08", "PORZĄDEK", "Duplikaty", "Identyczne pliki po SHA256. Kwarantanna z dziennikiem zamiast usuwania.", "dup"));
+            tiles.Children.Add(Tile("09", "KONTROLA", "Porównanie folderów", "Źródło kontra kopia: różne, brakujące i nadmiarowe pliki.", "compare"));
+            tiles.Children.Add(Tile("10", "SHAREPOINT", "Gotowość SharePoint", "Znaki, nazwy zastrzeżone, limity. Plan poprawek do narzędzia 02.", "spready"));
+            tiles.Children.Add(Tile("11", "KONTROLA", "Manifest integralności", "Odcisk SHA256 folderu i późniejsza weryfikacja zmian.", "manifest"));
+            tiles.Children.Add(Tile("12", "ANALIZA", "Analiza zajętości", "Największe foldery i pliki, typy plików i ich wiek.", "usage"));
+            tiles.Children.Add(Tile("13", "ZIP", "Spakuj do ZIP", "ZIP64, UTF-8, długie ścieżki i kontrola SHA256 po spakowaniu.", "pack"));
             tiles.Children.Add(Tile("—", "SYSTEM", "Raporty", "Plany, mapowania i dzienniki operacji w jednym miejscu.", "reports"));
             tiles.Children.Add(Tile("—", "SYSTEM", "Diagnostyka", "Dwie rundy testów na syntetycznych danych. Nic nie zmienia w Twoich plikach.", "diag"));
             tiles.Margin = new Thickness(-7, 0, -7, 0);
@@ -202,6 +212,7 @@ namespace DubakTech
             p.Children.Add(Ui.Step("1", "Utwórz plan", "Nic nie zmienia na dysku. Daty, numery, wersje i rozszerzenia są chronione, duplikaty dostają (2), (3).", Ui.Stack(16, ff, create, planInfo, planActions)));
 
             FrameworkElement pf; TextBox plan = FileBox("Plan zmian", "Plan CSV|*.csv", out pf, "Plan CSV (możesz go edytować w Excelu)", () => Reports.Root);
+            renamePlanBox = plan;
             Button exec = Ui.Btn("Wykonaj zmiany", true); exec.HorizontalAlignment = HorizontalAlignment.Left;
             p.Children.Add(Ui.Step("2", "Wykonaj plan", "Przed zmianą sprawdzamy każdą nazwę, kolizje i istnienie plików. Najbezpieczniej pracować na kopii danych.", Ui.Stack(16, pf, exec)));
 
@@ -339,14 +350,55 @@ namespace DubakTech
         FrameworkElement BulkPage()
         {
             StackPanel p = Page("05 / Nazwy", "Masowa zmiana nazw",
-                "Zamienia wspólny fragment w nazwach plików, dosłownie (bez wyrażeń regularnych). Rozszerzenia zostają. Zanim cokolwiek zmienisz, widzisz pełny podgląd z kolizjami.");
+                "Zamienia fragment nazw (dosłownie, bez wyrażeń regularnych), dodaje prefiks, sufiks, datę lub numerację albo zmienia wielkość liter. Rozszerzenia zostają. Zanim cokolwiek zmienisz, widzisz pełny podgląd z kolizjami.");
             FrameworkElement ff; TextBox folder = FolderBox("Folder z plikami", out ff, "Folder z plikami", lastFolder);
             TextBox find = Ui.Box(""), repl = Ui.Box("");
             CheckBox recursive = new CheckBox(); recursive.Content = "Także podfoldery"; recursive.IsChecked = true;
             CheckBox caseSens = new CheckBox(); caseSens.Content = "Rozróżniaj wielkość liter";
             StackPanel checks = Ui.Row(recursive, caseSens); ((FrameworkElement)checks.Children[1]).Margin = new Thickness(28, 0, 0, 0);
             Button preview = Ui.Btn("Pokaż podgląd", true); preview.HorizontalAlignment = HorizontalAlignment.Left;
-            p.Children.Add(Ui.Card(Ui.Stack(18, ff, Ui.Columns(16, Ui.Field("Znajdź", find), Ui.Field("Zamień na (puste = usuń)", repl)), checks, preview)));
+            string[] modeNames = { "Znajdź i zamień", "Prefiks", "Sufiks", "Data", "Numeracja", "Wielkość liter" };
+            StackPanel modeBar = new StackPanel(); modeBar.Orientation = Orientation.Horizontal;
+            List<RadioButton> modes = new List<RadioButton>();
+            TextBox affix = Ui.Box(""), dateFmt = Ui.Box("yyyy-MM-dd"), numStart = Ui.Box("1"), numDigits = Ui.Box("3"), numSep = Ui.Box("_");
+            ComboBox caseMode = new ComboBox(); caseMode.Items.Add("małe litery"); caseMode.Items.Add("WIELKIE LITERY"); caseMode.Items.Add("Jak W Tytule"); caseMode.SelectedIndex = 2;
+            FrameworkElement[] panels = {
+                Ui.Columns(16, Ui.Field("Znajdź", find), Ui.Field("Zamień na (puste = usuń)", repl)),
+                Ui.Field("Prefiks (na początku nazwy)", affix),
+                null,
+                Ui.Field("Format daty modyfikacji (prefiks, np. yyyy-MM-dd lub yyyyMMdd)", dateFmt),
+                Ui.Columns(16, Ui.Field("Start", numStart), Ui.Field("Cyfry", numDigits), Ui.Field("Separator", numSep)),
+                Ui.Field("Wielkość liter", caseMode) };
+            TextBox suffixBox = Ui.Box(""); panels[2] = Ui.Field("Sufiks (przed rozszerzeniem)", suffixBox);
+            StackPanel modeHost = new StackPanel(); foreach (FrameworkElement pe in panels) { pe.Visibility = Visibility.Collapsed; modeHost.Children.Add(pe); }
+            panels[0].Visibility = Visibility.Visible;
+            for (int i = 0; i < modeNames.Length; i++)
+            {
+                RadioButton r = new RadioButton(); r.Content = modeNames[i]; r.GroupName = "bulkmode"; r.Style = (Style)FindResource("Segment"); r.IsChecked = i == 0;
+                int idx = i; r.Checked += delegate { for (int k = 0; k < panels.Length; k++) panels[k].Visibility = k == idx ? Visibility.Visible : Visibility.Collapsed; caseSens.Visibility = idx == 0 ? Visibility.Visible : Visibility.Collapsed; };
+                modes.Add(r); modeBar.Children.Add(r);
+            }
+            p.Children.Add(Ui.Card(Ui.Stack(18, ff, Ui.Field("Tryb", modeBar), modeHost, checks, preview)));
+            Func<Func<TreeItem, int, string, string>> rule = () =>
+            {
+                int m = modes.FindIndex(x => x.IsChecked == true);
+                switch (m)
+                {
+                    case 1: if (affix.Text.Length == 0) throw new UserError("Podaj prefiks."); return BulkPatterns.Prefix(affix.Text);
+                    case 2: if (suffixBox.Text.Length == 0) throw new UserError("Podaj sufiks."); return BulkPatterns.Suffix(suffixBox.Text);
+                    case 3: try { DateTime.Now.ToString(dateFmt.Text); } catch (FormatException) { throw new UserError("Nieprawidłowy format daty."); } return BulkPatterns.Date(dateFmt.Text);
+                    case 4:
+                        int st, dg;
+                        if (!int.TryParse(numStart.Text, out st) || st < 0 || !int.TryParse(numDigits.Text, out dg) || dg < 1 || dg > 9) throw new UserError("Start: liczba od 0, cyfry: 1-9.");
+                        return BulkPatterns.Number(st, dg, numSep.Text);
+                    case 5: return BulkPatterns.Case((BulkPatterns.CaseMode)caseMode.SelectedIndex);
+                    default:
+                        if (string.IsNullOrEmpty(find.Text)) throw new UserError("Podaj fragment nazwy do znalezienia.");
+                        string fx = find.Text, rx = repl.Text; bool csx = caseSens.IsChecked == true;
+                        StringComparison cmp = csx ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+                        return (x, i, stem) => stem.IndexOf(fx, cmp) < 0 ? null : Naming.LiteralReplace(stem, fx, rx, csx);
+                }
+            };
 
             StackPanel pv = new StackPanel(); Border pvCard = Ui.Card(pv); pvCard.Visibility = Visibility.Collapsed;
             TextBlock summary = Ui.H2(""); DataGrid grid = Ui.Table("Status", "Status", "190", "Obecna nazwa", "OldName", "*", "Nowa nazwa", "NewName", "*");
@@ -365,13 +417,13 @@ namespace DubakTech
             {
                 Guard(() =>
                 {
-                    string root = RequireFolder(folder); string f = find.Text, r = repl.Text; bool rec = recursive.IsChecked == true, cs = caseSens.IsChecked == true;
-                    if (string.IsNullOrEmpty(f)) throw new UserError("Podaj fragment nazwy do znalezienia.");
-                    Run("Podgląd zmian", rep => { rep("Szukanie plików…"); string plan; List<BulkRow> rows = BulkRename.Preview(root, f, r, rec, cs, out plan); return Tuple.Create(rows, plan); }, t =>
+                    string root = RequireFolder(folder); bool rec = recursive.IsChecked == true;
+                    Func<TreeItem, int, string, string> how = rule();
+                    Run("Podgląd zmian", rep => { rep("Szukanie plików…"); string plan; List<BulkRow> rows = BulkRename.PreviewWith(root, rec, how, out plan); return Tuple.Create(rows, plan); }, t =>
                     {
                         current = t.Item1; currentPlan = t.Item2;
                         int bad = current.Count(x => x.Status != "OK");
-                        summary.Text = current.Count == 0 ? "Nie znaleziono plików z tym fragmentem." : current.Count.ToString("N0") + " plików do zmiany" + (bad > 0 ? ", problemy: " + bad.ToString("N0") + "." : ", bez kolizji.");
+                        summary.Text = current.Count == 0 ? "Żaden plik nie wymaga zmiany." : current.Count.ToString("N0") + " plików do zmiany" + (bad > 0 ? ", problemy: " + bad.ToString("N0") + "." : ", bez kolizji.");
                         grid.ItemsSource = current; grid.Visibility = current.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
                         exec.IsEnabled = current.Count > 0 && bad == 0; openPlan.IsEnabled = currentPlan != null;
                         exec.ToolTip = bad > 0 ? "Usuń kolizje lub zmień frazę, zanim wykonasz zmianę." : null;
