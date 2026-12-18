@@ -223,6 +223,117 @@ namespace DubakTech
                 Assert(poa["TypDokumentu"] == "PoA" && poa["Kategoria"] == "Pelnomocnictwa", "PoA");
                 Fs.Delete(r.Report);
             });
+            check("Duplikaty: wykrycie, kwarantanna, cofnięcie", () =>
+            {
+                string src = root + "\\dup"; Fs.Mkdir(src + "\\a\\b");
+                Touch(src + "\\Umowa.pdf", "abc"); Touch(src + "\\a\\Umowa kopia.pdf", "abc"); Touch(src + "\\a\\b\\Umowa (2).pdf", "abc");
+                Touch(src + "\\inny.pdf", "abd"); Fs.WriteAllBytes(src + "\\pusty1.txt", new byte[0]); Fs.WriteAllBytes(src + "\\pusty2.txt", new byte[0]);
+                Duplicates.Result r = Duplicates.Scan(src, null);
+                Assert(r.Groups == 1 && r.Files == 3 && r.Rows.Count(x => x.Keep) == 1 && r.Wasted == 6, "Groups=" + r.Groups + " Files=" + r.Files + " Wasted=" + r.Wasted);
+                bool refused = false; try { Duplicates.Quarantine(r.Rows, src, src + "\\q", null); } catch (IOException) { refused = true; }
+                Assert(refused, "Kwarantanna w folderze źródłowym przyjęta");
+                string q = root + "\\dupq";
+                string journal = Duplicates.Quarantine(r.Rows, src, q, null);
+                Assert(Fs.All(q).Count(p => !Fs.IsDirectory(p)) == 2 && Fs.Exists(r.Rows.First(x => x.Keep).Path), "Kwarantanna");
+                int restored, skipped; string log = Duplicates.Undo(journal, out restored, out skipped);
+                Assert(restored == 2 && skipped == 0 && Fs.Exists(src + "\\a\\b\\Umowa (2).pdf") && Fs.Exists(src + "\\a\\Umowa kopia.pdf"), "Cofnięcie");
+                Duplicates.Result empty = Duplicates.Scan(q, null); Assert(empty.Groups == 0, "Pusty folder");
+                foreach (string x in new[] { r.Report, journal, log, empty.Report }) Fs.Delete(x);
+            });
+            check("Porównanie folderów: identyczne, różne, tylko A/B", () =>
+            {
+                string a = root + "\\cmpA", b = root + "\\cmpB"; Fs.Mkdir(a + "\\sub"); Fs.Mkdir(b + "\\sub");
+                Touch(a + "\\same.txt", "1"); Fs.Copy(a + "\\same.txt", b + "\\same.txt", false);
+                Touch(a + "\\sub\\diff.txt", "AAA"); Touch(b + "\\sub\\diff.txt", "BBB");
+                Touch(a + "\\onlyA.txt", "x"); Touch(b + "\\onlyB.txt", "y");
+                FolderCompare.Result h = FolderCompare.Run(a, b, true, null);
+                Assert(h.Different == 1 && h.OnlyA == 1 && h.OnlyB == 1 && h.Same == 1, "hash: S" + h.Same + " D" + h.Different + " A" + h.OnlyA + " B" + h.OnlyB);
+                FolderCompare.Result f = FolderCompare.Run(a, b, false, null);
+                Assert(f.OnlyA == 1 && f.OnlyB == 1 && f.Same + f.Different == 2, "szybki");
+                bool refused = false; try { FolderCompare.Run(a, a + "\\sub", false, null); } catch (IOException) { refused = true; }
+                Assert(refused, "Zagnieżdżone foldery przyjęte");
+                Fs.Delete(h.Report); Fs.Delete(f.Report);
+            });
+            check("Gotowość SharePoint: problemy i plan poprawek", () =>
+            {
+                string src = root + "\\spr"; Fs.Mkdir(src + "\\pusty"); Fs.Mkdir(src + "\\ok");
+                // NTFS nie przyjmie * ? : itd., więc test używa tego, co da się zapisać: spacje, kropka, nazwy zastrzeżone.
+                Touch(src + "\\ok\\a_b.txt", "1"); Touch(src + "\\ok\\a_b.txt ", "2"); Touch(src + "\\ok\\ plik.txt", "3");
+                Touch(src + "\\CON.txt", "4"); Touch(src + "\\desktop.ini", "5"); Touch(src + "\\Raport_vti_.docx", "6"); Touch(src + "\\Dobry plik.pdf", "7");
+                SpReady.Result r = SpReady.Run(src, "Shared Documents");
+                Assert(r.Problems == 6 && r.Fixable == 4, "Problems=" + r.Problems + " Fixable=" + r.Fixable);
+                Assert(SpReady.FixName(" plik?.txt", true) == "plik_.txt", SpReady.FixName(" plik?.txt", true));
+                Assert(SpReady.FixName("CON.txt", true) == "CON_.txt" && SpReady.FixName("a*b.txt", true) == "a_b.txt" && SpReady.FixName("Projekt.", false) == "Projekt", "FixName");
+                RenamePlan.Validated v = RenamePlan.Validate(r.Plan);
+                Assert(v.Rows.Any(x => x[1] == "a_b (2).txt"), "Kolizja bez (2)");
+                string journal = RenamePlan.Execute(v, null);
+                SpReady.Result after = SpReady.Run(src, "Shared Documents");
+                Assert(after.Fixable == 0 && after.Problems == 2, "Po poprawkach: " + after.Problems + "/" + after.Fixable);
+                RenamePlan.RestoreResult rr = RenamePlan.Restore(journal, null); Assert(rr.Restored == 4 && Fs.Exists(src + "\\ok\\a_b.txt "), "Przywrócenie");
+                foreach (string x in new[] { r.Report, r.Plan, after.Report, journal, rr.Log }) Fs.Delete(x);
+            });
+            check("Manifest: utworzenie i weryfikacja", () =>
+            {
+                string src = root + "\\man"; Fs.Mkdir(src + "\\d");
+                Touch(src + "\\a.txt", "a"); Touch(src + "\\d\\b.txt", "b"); Touch(src + "\\c.txt", "c");
+                Manifest.Result m = Manifest.Create(src, null); Assert(m.Files == 3, "Files=" + m.Files);
+                Manifest.VerifyResult same = Manifest.Verify(m.Report, src, null); Assert(same.Ok == 3 && same.Changed + same.Missing + same.Added == 0, "Bez zmian");
+                Touch(src + "\\a.txt", "A"); Fs.Delete(src + "\\c.txt"); Touch(src + "\\d\\nowy.txt", "n");
+                Manifest.VerifyResult v = Manifest.Verify(m.Report, src, null);
+                Assert(v.Ok == 1 && v.Changed == 1 && v.Missing == 1 && v.Added == 1, "O" + v.Ok + " Z" + v.Changed + " B" + v.Missing + " N" + v.Added);
+                foreach (string x in new[] { m.Report, same.Report, v.Report }) Fs.Delete(x);
+            });
+            check("Analiza zajętości", () =>
+            {
+                string src = root + "\\use"; Fs.Mkdir(src + "\\duzy\\x"); Fs.Mkdir(src + "\\maly");
+                Fs.WriteAllBytes(src + "\\duzy\\x\\a.bin", new byte[3000]); Fs.WriteAllBytes(src + "\\maly\\b.txt", new byte[100]); Fs.WriteAllBytes(src + "\\c.txt", new byte[10]);
+                Usage.Result r = Usage.Run(src, null);
+                Assert(r.Files == 3 && r.Folders == 3 && r.Bytes == 3110, "F" + r.Files + " D" + r.Folders + " B" + r.Bytes);
+                Assert(r.TopFolders[0].Key == "duzy" && r.TopFolders[0].Value == 3000, "Top");
+                List<Dictionary<string, string>> rows = Csv.Read(r.Report);
+                foreach (string s in new[] { "Podsumowanie", "Folder", "Plik", "Rozszerzenie", "Wiek" }) Assert(rows.Any(x => x["Sekcja"] == s), "Brak sekcji " + s);
+                Fs.Delete(r.Report);
+                Fs.Mkdir(root + "\\useEmpty"); Usage.Result e = Usage.Run(root + "\\useEmpty", null); Assert(e.Files == 0, "Pusty"); Fs.Delete(e.Report);
+            });
+            check("Spakuj do ZIP: długie ścieżki, polskie znaki, kontrola", () =>
+            {
+                string src = root + "\\pak"; string deep = src; for (int i = 0; i < 4; i++) deep += "\\Folder_" + new string('ż', 60);
+                Fs.Mkdir(deep); Fs.Mkdir(src + "\\pusty");
+                Touch(deep + "\\Załącznik.txt", "Zażółć gęślą jaźń"); Touch(src + "\\a.txt", "a");
+                bool refused = false; try { Pack.Run(src, src + "\\x.zip", null); } catch (IOException) { refused = true; }
+                Assert(refused, "ZIP wewnątrz źródła przyjęty");
+                string zip = root + "\\pak.zip";
+                Pack.Result r = Pack.Run(src, zip, null);
+                Assert(r.Files == 2 && Fs.Exists(zip), "Files=" + r.Files);
+                refused = false; try { Pack.Run(src, zip, null); } catch (IOException) { refused = true; }
+                Assert(refused, "Nadpisano istniejący ZIP");
+                string outDir = root + "\\pakOut"; new ZipExtractor().Extract(zip, outDir, "");
+                string back = outDir + "\\pak" + deep.Substring(src.Length) + "\\Załącznik.txt";
+                Assert(Fs.Exists(back) && Fs.Digest(back) == Fs.Digest(deep + "\\Załącznik.txt"), "Rozpakowany plik niezgodny");
+                Assert(Fs.Exists(outDir + "\\pak\\pusty"), "Pusty folder");
+            });
+            check("Masowa zmiana nazw: wzorce", () =>
+            {
+                string src = root + "\\pat"; Fs.Mkdir(src + "\\A"); Fs.Mkdir(src + "\\B");
+                Touch(src + "\\A\\beta.txt", "1"); Touch(src + "\\A\\alfa.txt", "2"); Touch(src + "\\B\\gamma.txt", "3");
+                string plan;
+                List<BulkRow> num = BulkRename.PreviewWith(src, true, BulkPatterns.Number(1, 3, "_"), out plan);
+                Assert(num.Count == 3 && num.Any(x => x.NewName == "001_alfa.txt") && num.Any(x => x.NewName == "002_beta.txt") && num.Any(x => x.NewName == "001_gamma.txt"), "Numeracja");
+                Fs.Delete(plan);
+                List<BulkRow> date = BulkRename.PreviewWith(src, true, BulkPatterns.Date("yyyy-MM-dd"), out plan);
+                Assert(date.All(x => System.Text.RegularExpressions.Regex.IsMatch(x.NewName, @"^\d{4}-\d{2}-\d{2}_")), "Data");
+                Fs.Delete(plan);
+                List<BulkRow> up = BulkRename.PreviewWith(src, false, BulkPatterns.Case(BulkPatterns.CaseMode.Upper), out plan);
+                Assert(up.Count == 0 && plan == null, "Nierekurencyjnie: pliki tylko w podfolderach");
+                up = BulkRename.PreviewWith(src, true, BulkPatterns.Case(BulkPatterns.CaseMode.Title), out plan);
+                int done; string j = BulkRename.Execute(up, null, out done);
+                Assert(done == 3 && Fs.All(src + "\\A").Any(p => p.EndsWith("\\Alfa.txt")), "Wielkość liter");
+                int restored, skipped; string u = BulkRename.Undo(j, out restored, out skipped);
+                Assert(restored == 3, "Cofnięcie");
+                List<BulkRow> pre = BulkRename.PreviewWith(src, true, BulkPatterns.Prefix("X_"), out plan);
+                Assert(pre.Count == 3 && pre.All(x => x.NewName.StartsWith("X_")), "Prefiks");
+                foreach (string x in new[] { plan, j, u }) if (x != null) Fs.Delete(x);
+            });
         }
     }
 }

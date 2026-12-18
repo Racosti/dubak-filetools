@@ -99,6 +99,22 @@ namespace DubakTech
 
         public static string Name(string p) { p = Full(p).TrimEnd('\\'); return p.Substring(p.LastIndexOf('\\') + 1); }
 
+        /// <summary>Czy ścieżka child leży w parent (albo jest nią samą).</summary>
+        public static bool IsInside(string child, string parent)
+        {
+            string c = Full(child).TrimEnd('\\'), p = Full(parent).TrimEnd('\\');
+            return c.Equals(p, StringComparison.OrdinalIgnoreCase) || c.StartsWith(p + "\\", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Litera dysku lub \\serwer\udział - do sprawdzenia, czy przeniesienie jest możliwe bez kopiowania.</summary>
+        public static string Volume(string p)
+        {
+            string f = Full(p);
+            if (!f.StartsWith(@"\\")) return f.Substring(0, 2).ToUpperInvariant();
+            string[] a = f.Substring(2).Split('\\');
+            return (@"\\" + a[0] + "\\" + a[1]).ToUpperInvariant();
+        }
+
         public static bool Exists(string p)
         {
             string l = Long(p);

@@ -350,18 +350,35 @@ namespace DubakTech
         public static List<BulkRow> Preview(string root, string find, string replace, bool recursive, bool caseSensitive, out string planFile)
         {
             if (string.IsNullOrEmpty(find)) throw new ArgumentException("Podaj wspólny fragment nazwy do znalezienia.");
-            if (!Fs.Exists(root) || !Fs.IsDirectory(root)) throw new DirectoryNotFoundException("Wybierz istniejący folder.");
             StringComparison cmp = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+            return PreviewWith(root, recursive, (x, i, stem) => stem.IndexOf(find, cmp) < 0 ? null : Naming.LiteralReplace(stem, find, replace ?? "", caseSensitive), out planFile);
+        }
+
+        /// <summary>Podgląd zmiany nazw według dowolnej reguły: newStem(plik, pozycja w folderze alfabetycznie od 0, obecny rdzeń) → nowy rdzeń lub null (bez zmiany).</summary>
+        public static List<BulkRow> PreviewWith(string root, bool recursive, Func<TreeItem, int, string, string> newStemOf, out string planFile)
+        {
+            if (!Fs.Exists(root) || !Fs.IsDirectory(root)) throw new DirectoryNotFoundException("Wybierz istniejący folder.");
             List<BulkRow> rows = new List<BulkRow>();
-            foreach (TreeItem x in Tree.Read(root, true))
+            List<TreeItem> files = Tree.Read(root, true).Where(x => !x.IsDir && (recursive || !x.Relative.Contains("\\"))).ToList();
+            foreach (IGrouping<string, TreeItem> folder in files.GroupBy(x => x.Parent, StringComparer.OrdinalIgnoreCase))
             {
-                if (x.IsDir) continue;
-                if (!recursive && x.Relative.Contains("\\")) continue;
-                string ext = Path.GetExtension(x.Name), stem = Path.GetFileNameWithoutExtension(x.Name);
-                if (stem.IndexOf(find, cmp) < 0) continue;
-                string newStem = Naming.LiteralReplace(stem, find, replace ?? "", caseSensitive);
+                int index = 0;
+                foreach (TreeItem x in folder.OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase))
+                {
+                    string ext = Path.GetExtension(x.Name), stem = Path.GetFileNameWithoutExtension(x.Name);
+                    string newStem = newStemOf(x, index++, stem);
+                    if (newStem == null) continue;
+                    AddRow(rows, x, newStem, ext);
+                }
+            }
+            return Finish(rows, out planFile);
+        }
+
+        static void AddRow(List<BulkRow> rows, TreeItem x, string newStem, string ext)
+        {
+            {
                 string newName = newStem + ext;
-                if (string.Equals(newName, x.Name, StringComparison.Ordinal)) continue;
+                if (string.Equals(newName, x.Name, StringComparison.Ordinal)) return;
                 string target = x.Parent + "\\" + newName;
                 string problem = "OK";
                 if (string.IsNullOrWhiteSpace(newStem) || !Naming.IsValidName(newName, 255)) problem = "NIEPRAWIDŁOWA NAZWA";
@@ -371,6 +388,10 @@ namespace DubakTech
                 r.Length = Fs.Size(x.FullName); r.ModifiedTicks = Fs.ModifiedUtc(x.FullName).Ticks;
                 rows.Add(r);
             }
+        }
+
+        static List<BulkRow> Finish(List<BulkRow> rows, out string planFile)
+        {
             HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (BulkRow r in rows)
                 if (!seen.Add(r.NewPath))
