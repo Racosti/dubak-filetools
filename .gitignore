@@ -1,0 +1,21 @@
+# Wynik budowania
+bin/
+build.log
+selftest.txt
+
+# Sekrety
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+
+# Lokalne dane użytkownika (lista stron, raporty)
+strony.txt
+Raporty/
+
+# Śmieci systemowe
+Thumbs.db
+desktop.ini
+.DS_Store
+~$*

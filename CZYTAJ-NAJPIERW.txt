@@ -1,0 +1,48 @@
+﻿DUBAK TECH | FILE TOOLS 3.0
+
+START
+Kliknij dwukrotnie DUBAK-FileTools.exe. Bez instalacji, bez uprawnień administratora.
+To jeden natywny program (C#/WPF, .NET Framework 4.8 wbudowany w Windows 10/11).
+Nie używa PowerShella ani Pythona (poza opcjonalnym narzędziem 07).
+Ustawienia, raporty i fonty trafiają do %LOCALAPPDATA%\dubak.tech\FileTools.
+
+Na nowym komputerze najpierw otwórz System → Diagnostyka (2 rundy testów na sztucznych danych).
+Wynik "Błędy" powinien wynosić 0.
+
+NARZĘDZIA
+01 Kontrola ścieżek: raport długości docelowych ścieżek SharePoint, progi 380/400 znaków. Tylko odczyt.
+02 Zmiana nazw: trzy kroki w jednym oknie:
+   1) plan CSV z czytelnymi nazwami do 100 znaków (bez zmian w danych, można edytować w Excelu),
+   2) wykonanie planu (wymaga wpisania TAK, zapisuje dziennik JSONL),
+   3) cofanie według dziennika (sprawdza SHA256 zawartości).
+03 Rozpakuj ZIP-y: ZIP64, ZipCrypto, długie ścieżki, archiwa w archiwach. Wybrany ZIP zostaje nietknięty.
+04 Mapping dokumentów: kategorie PL/FR/EN, typy, lata, tagi, strony umów → CSV.
+   Działa też na lokalnej kopii biblioteki SharePoint (OneDrive). Lista stron: przycisk "Edytuj listę stron".
+05 Masowa zmiana nazw: dosłowne znajdź/zamień w nazwach plików, podgląd, kolizje, cofanie.
+06 Skrócona kopia: nowa kopia z nazwami do 100 i ścieżkami do 235 znaków, mapowanie.csv, kontrola SHA256.
+07 Tekst z PDF: opcjonalne, wymaga Pythona z pakietami pdfplumber i tqdm.
+
+BEZPIECZEŃSTWO
+Pracuj na kopii danych. Zmiana nazw nie jest transakcją: przerwanie może zostawić część zmian
+(dziennik pokazuje dokładnie które). Zmiana nazw folderów może wpływać na linki i synchronizację.
+ZIP: brak AES i archiwów wieloczęściowych; limity 20 GB, 1000 archiwów, 20 poziomów.
+Skrócona kopia zachowuje treść plików, nie wszystkie metadane (ACL/ADS).
+
+ZGODNOŚĆ
+Windows 10/11 z .NET Framework 4.8 (standard w systemie).
+Plik exe nie jest podpisany cyfrowo: SmartScreen może pokazać "Nieznany wydawca"
+→ Więcej informacji → Uruchom mimo to (bez admina).
+AppLocker / WDAC w firmie mogą zablokować nieznane programy. Aplikacja tych zasad nie omija.
+
+DIAGNOSTYKA Z WIERSZA POLECEŃ
+DUBAK-FileTools.exe --selftest   → wynik w Raporty\selftest_last.txt, kod wyjścia 0 = OK.
+
+FOLDERY
+Zrodla     pełny kod źródłowy, zasoby i BUDUJ.cmd (kompilacja wbudowanym csc.exe, bez instalowania niczego).
+Licencje   licencje fontów (SIL Open Font License).
+
+WYGLĄD
+Kolory, logo i fonty jak dubak.tech: Bricolage Grotesque, Instrument Sans, IBM Plex Mono (SIL OFL).
+Fonty są osadzone w programie i nie są instalowane w systemie.
+
+dubak.tech
