@@ -137,7 +137,7 @@ namespace DubakTech
             tiles.Children.Add(Tile("02", "NAZWY", "Zmiana nazw", "Plan CSV do przejrzenia, wykonanie z dziennikiem i cofanie zmian.", "rename"));
             tiles.Children.Add(Tile("03", "ZIP", "Rozpakuj ZIP-y", "ZIP64, hasła ZipCrypto, długie ścieżki i archiwa w archiwach.", "zip"));
             tiles.Children.Add(Tile("04", "MAPPING", "Mapping dokumentów", "Kategorie, typy, lata i strony umów w jednym zestawieniu CSV.", "mapping"));
-            tiles.Children.Add(Tile("05", "NAZWY", "Masowa zmiana nazw", "Znajdź i zamień w nazwach plików, z podglądem i kontrolą kolizji.", "bulk"));
+            tiles.Children.Add(Tile("05", "NAZWY", "Masowa zmiana nazw", "Zamiana, prefiks, sufiks, data, numeracja i wielkość liter. Podgląd i cofanie.", "bulk"));
             tiles.Children.Add(Tile("06", "KOPIA", "Skrócona kopia", "Kopia z nazwami do 100 i ścieżkami do 235 znaków. Oryginały bez zmian.", "short"));
             tiles.Children.Add(Tile("07", "PDF", "Tekst z PDF", "Wyciąga tekst z PDF-ów do pliku JS. Opcjonalne, wymaga Pythona.", "pdf"));
             tiles.Children.Add(Tile("08", "PORZĄDEK", "Duplikaty", "Identyczne pliki po SHA256. Kwarantanna z dziennikiem zamiast usuwania.", "dup"));

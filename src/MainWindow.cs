@@ -63,6 +63,23 @@ namespace DubakTech
                 catch (Exception ex) { File.WriteAllText(Reports.Root + "\\selftest_last.txt", "CRASH " + ex, System.Text.Encoding.UTF8); code = 99; }
                 return code;
             }
+            int shot = Array.FindIndex(args, a => a.Equals("--screenshot", StringComparison.OrdinalIgnoreCase));
+            if (shot >= 0 && shot + 2 < args.Length)
+            {
+                // Zrzut strony do PNG bez wyświetlania okna (dokumentacja): --screenshot <strona> <plik.png>
+                MainWindow probe = new MainWindow();
+                probe.Go(args[shot + 1]);
+                FrameworkElement root = (FrameworkElement)probe.Content;
+                probe.Content = null;
+                Border frame = new Border(); frame.Background = Theme.Bg; frame.Child = root;
+                frame.Measure(new Size(1240, 820)); frame.Arrange(new Rect(0, 0, 1240, 820)); frame.UpdateLayout();
+                RenderTargetBitmap bmp = new RenderTargetBitmap(2480, 1640, 192, 192, PixelFormats.Pbgra32);
+                bmp.Render(frame);
+                PngBitmapEncoder enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(bmp));
+                using (FileStream fs = File.Create(args[shot + 2])) enc.Save(fs);
+                probe.Close();
+                return 0;
+            }
             MainWindow w = new MainWindow();
             return app.Run(w);
         }
