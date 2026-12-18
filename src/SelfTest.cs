@@ -319,6 +319,9 @@ namespace DubakTech
                 Assert(Cli.Run(new[] { "--tool", "duplicates", "--root", src }, false) == 1, "duplicates: oczekiwano 1");
                 Assert(Cli.Run(new[] { "--tool", "nieznane" }, false) == 2, "nieznane narzędzie");
                 Assert(Cli.Run(new[] { "--tool", "usage", "--root", src + "\\brak" }, false) == 2, "brak folderu");
+                Assert(Cli.Run(new[] { "--tool", "paths", "--root", src, "--prefix" }, false) == 2, "--prefix bez wartości");
+                Assert(Cli.Run(new[] { "/?" }, false) == 0, "/? pokazuje pomoc");
+                Assert(Pack.Label("C:\\") == "C", "etykieta katalogu głównego dysku");
             });
             check("Masowa zmiana nazw: wzorce", () =>
             {

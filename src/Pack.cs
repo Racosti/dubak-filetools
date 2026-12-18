@@ -15,7 +15,14 @@ namespace DubakTech
 
         public static string DefaultZip(string src, string destFolder)
         {
-            return Fs.Full(destFolder).TrimEnd('\\') + "\\" + Fs.Name(src) + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".zip";
+            return Fs.Full(destFolder).TrimEnd('\\') + "\\" + Label(src) + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".zip";
+        }
+
+        /// <summary>Nazwa folderu do archiwum; dla katalogu głównego dysku ("C:") sama litera, bez dwukropka.</summary>
+        public static string Label(string src)
+        {
+            string n = Fs.Name(src).Replace(":", "").Trim();
+            return n.Length == 0 ? "archiwum" : n;
         }
 
         static string Sha(Stream s)
@@ -32,7 +39,7 @@ namespace DubakTech
             if (Fs.Exists(zip)) throw new IOException("Plik już istnieje: " + zip);
             List<TreeItem> items = Tree.Read(src, true).OrderBy(x => x.Relative, StringComparer.Ordinal).ToList();
             HashSet<string> nonEmpty = new HashSet<string>(items.Select(x => x.Parent), StringComparer.OrdinalIgnoreCase);
-            string top = Fs.Name(src);
+            string top = Label(src);
             Dictionary<string, string> hashes = new Dictionary<string, string>(StringComparer.Ordinal);
             Result r = new Result(); r.Zip = zip;
             int total = items.Count(x => !x.IsDir), n = 0;

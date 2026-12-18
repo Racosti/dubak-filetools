@@ -76,7 +76,10 @@ namespace DubakTech
                     List<DupRow> rows = current.Rows; string root = currentRoot;
                     int count = rows.Count(x => !x.Keep);
                     if (!Dialog.ConfirmTyped(this, "Przenieść " + count.ToString("N0") + " duplikatów?", "Pliki trafią do: " + q + "\nW każdej grupie zostaje jeden plik. Przeniesienie można cofnąć w kroku poniżej.")) return;
-                    Run("Kwarantanna duplikatów", rep => Duplicates.Quarantine(rows, root, q, rep), j =>
+                    // Ścieżka dziennika trafia do pola cofania od razu: przy błędzie w połowie częściowe przeniesienie też da się cofnąć.
+                    string jp = Reports.NewPath("Duplicates_Quarantine", "jsonl");
+                    journal.Text = jp;
+                    Run("Kwarantanna duplikatów", rep => Duplicates.Quarantine(rows, root, q, jp, rep), j =>
                     {
                         journal.Text = j; current = null; move.IsEnabled = false; grid.ItemsSource = null;
                         summary.Text = "Przeniesiono " + count.ToString("N0") + " plików do kwarantanny.";

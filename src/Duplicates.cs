@@ -66,13 +66,18 @@ namespace DubakTech
         /// <summary>Przenosi duplikaty (Keep=false) do folderu kwarantanny z zachowaniem struktury. Nic nie usuwa.</summary>
         public static string Quarantine(List<DupRow> rows, string root, string quarantine, Action<string> progress)
         {
+            return Quarantine(rows, root, quarantine, Reports.NewPath("Duplicates_Quarantine", "jsonl"), progress);
+        }
+
+        /// <summary>Jak wyżej, ale z dziennikiem o ścieżce wybranej wcześniej (UI zna ją także wtedy, gdy przenoszenie przerwie się w połowie).</summary>
+        public static string Quarantine(List<DupRow> rows, string root, string quarantine, string journal, Action<string> progress)
+        {
             string r = Fs.Full(root).TrimEnd('\\'), q = Fs.Full(quarantine).TrimEnd('\\');
             if (Fs.IsInside(q, r)) throw new IOException("Folder kwarantanny musi być poza folderem źródłowym.");
             if (r.StartsWith(q + "\\", StringComparison.OrdinalIgnoreCase)) throw new IOException("Folder źródłowy nie może leżeć w folderze kwarantanny.");
             if (Fs.Volume(q) != Fs.Volume(r)) throw new IOException("Kwarantanna musi być na tym samym dysku co dane (przeniesienie bez kopiowania).");
             List<DupRow> move = rows.Where(x => !x.Keep).ToList();
             if (move.Count == 0) throw new InvalidDataException("Brak duplikatów do przeniesienia.");
-            string journal = Reports.NewPath("Duplicates_Quarantine", "jsonl");
             int n = 0;
             foreach (DupRow d in move)
             {

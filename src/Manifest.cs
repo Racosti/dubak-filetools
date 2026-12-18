@@ -35,8 +35,8 @@ namespace DubakTech
         public static VerifyResult Verify(string manifestCsv, string root, Action<string> progress)
         {
             List<Dictionary<string, string>> expected = Csv.Read(manifestCsv);
-            if (expected.Count > 0 && (!expected[0].ContainsKey("SciezkaWzgledna") || !expected[0].ContainsKey("SHA256")))
-                throw new InvalidDataException("To nie jest manifest DUBAK FileTools (brak kolumn SciezkaWzgledna / SHA256).");
+            if (expected.Count > 0 && (!expected[0].ContainsKey("SciezkaWzgledna") || !expected[0].ContainsKey("Rozmiar") || !expected[0].ContainsKey("SHA256")))
+                throw new InvalidDataException("To nie jest manifest DUBAK FileTools (brak kolumn SciezkaWzgledna / Rozmiar / SHA256).");
             Dictionary<string, TreeItem> actual = new Dictionary<string, TreeItem>(StringComparer.OrdinalIgnoreCase);
             foreach (TreeItem x in Tree.Read(root, true)) if (!x.IsDir) actual[x.Relative] = x;
             VerifyResult v = new VerifyResult();

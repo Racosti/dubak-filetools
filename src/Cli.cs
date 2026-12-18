@@ -41,6 +41,7 @@ W cmd uruchamiaj przez: start /wait """" DUBAK-FileTools.exe --tool ...";
             Dictionary<string, string> d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < args.Length; i++)
             {
+                if (args[i] == "/?") { d["help"] = "true"; continue; }
                 if (!args[i].StartsWith("--")) throw new ArgumentException("Nieoczekiwany argument: " + args[i]);
                 string key = args[i].Substring(2);
                 if (i + 1 < args.Length && !args[i + 1].StartsWith("--")) { d[key] = args[i + 1]; i++; }
@@ -65,7 +66,14 @@ W cmd uruchamiaj przez: start /wait """" DUBAK-FileTools.exe --tool ...";
             return p;
         }
 
-        static string Opt(Dictionary<string, string> o, string key, string def) { string v; return o.TryGetValue(key, out v) ? v : def; }
+        /// <summary>Opcja nieobowiązkowa; podana bez wartości (np. samo --prefix) to błąd, a nie wartość "true".</summary>
+        static string Opt(Dictionary<string, string> o, string key, string def)
+        {
+            string v;
+            if (!o.TryGetValue(key, out v)) return def;
+            if (v == "true") throw new ArgumentException("Opcja --" + key + " wymaga wartości");
+            return v;
+        }
 
         /// <summary>Uruchamia narzędzie. console=false w testach (bez podłączania konsoli).</summary>
         public static int Run(string[] args, bool console)
@@ -82,8 +90,13 @@ W cmd uruchamiaj przez: start /wait """" DUBAK-FileTools.exe --tool ...";
                 AttachConsole(-1);
                 try
                 {
-                    StreamWriter w = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)); w.AutoFlush = true;
-                    w.Write("\r\n" + text);
+                    // Przekierowane (plik, potok, CI): bajty UTF-8. Zwykła konsola: Console.Out w jej stronie kodowej (np. 852), żeby polskie znaki się nie psuły.
+                    if (Console.IsOutputRedirected)
+                    {
+                        StreamWriter w = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)); w.AutoFlush = true;
+                        w.Write("\r\n" + text);
+                    }
+                    else { Console.Out.Write("\r\n" + text); Console.Out.Flush(); }
                 }
                 catch (Exception) { }
             }
